@@ -4,8 +4,10 @@
 
 ### Added
 
-- `loadScript` now rejects immediately if the container is not connected to the document
-  - `AssetLoadFailureKind` now includes `"detached"`
+- **Breaking**: `loadScript` now rejects immediately if the container is not connected to the document; instead of pending forever and staying cached, now no script tag is created or cached.
+  - a container inside a shadow root or an iframe counts as connected as long as its host or frame is in a document
+  - uses `Node.isConnected` where available, and falls back to checking the node's own document otherwise
+  - `AssetLoadFailureKind` now includes `"detached"`, so TypeScript code that switches over every value needs a new case
 
 ## 2.2.0
 

@@ -5,6 +5,17 @@ function noop(): void {
   // noop
 }
 
+// document.createElement is mocked in these tests, so bypass it.
+function createRealElement<K extends keyof HTMLElementTagNameMap>(
+  doc: Document,
+  tag: K,
+): HTMLElementTagNameMap[K] {
+  return Document.prototype.createElement.call(
+    doc,
+    tag,
+  ) as HTMLElementTagNameMap[K];
+}
+
 describe("loadScript", () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let testContext: any;
@@ -41,7 +52,7 @@ describe("loadScript", () => {
   });
 
   it("rejects immediately without creating or caching a script when the container is detached", async () => {
-    const container = document.createElement("div");
+    const container = createRealElement(document, "div");
     container.appendChild = jest.fn();
     const options = { ...testContext.options, container };
 
@@ -58,6 +69,54 @@ describe("loadScript", () => {
     document.body.appendChild(container);
     await expect(loadScript(options)).resolves.toBe(testContext.fakeScriptTag);
     container.remove();
+  });
+
+  describe("shadow DOM containers", () => {
+    beforeEach(() => {
+      testContext.host = createRealElement(document, "div");
+      testContext.shadowContainer = createRealElement(document, "div");
+      testContext.shadowContainer.appendChild = jest.fn();
+      testContext.host
+        .attachShadow({ mode: "open" })
+        .appendChild(testContext.shadowContainer);
+      testContext.shadowOptions = {
+        ...testContext.options,
+        container: testContext.shadowContainer,
+      };
+      testContext.createElementSpy.mockClear();
+    });
+
+    afterEach(() => {
+      testContext.host.remove();
+    });
+
+    it("loads into a container inside a shadow root whose host is connected", async () => {
+      document.body.appendChild(testContext.host);
+
+      await expect(loadScript(testContext.shadowOptions)).resolves.toBe(
+        testContext.fakeScriptTag,
+      );
+      expect(testContext.shadowContainer.appendChild).toHaveBeenCalledWith(
+        testContext.fakeScriptTag,
+      );
+    });
+
+    it("rejects for a container inside a shadow root whose host is detached", async () => {
+      await expect(loadScript(testContext.shadowOptions)).rejects.toMatchObject(
+        { failureKind: "detached" },
+      );
+      expect(testContext.createElementSpy).not.toHaveBeenCalled();
+      expect(testContext.shadowContainer.appendChild).not.toHaveBeenCalled();
+    });
+
+    it("rejects once the host is removed from the document", async () => {
+      document.body.appendChild(testContext.host);
+      testContext.host.remove();
+
+      await expect(loadScript(testContext.shadowOptions)).rejects.toMatchObject(
+        { failureKind: "detached" },
+      );
+    });
   });
 
   it("returns a promise that resolves when script has loaded", () => {

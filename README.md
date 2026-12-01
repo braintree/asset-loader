@@ -13,7 +13,9 @@ var loadScript = require("@braintree/asset-loader/load-script");
 
 loadScript({
   src: "https://example.com/some-js-file.js",
-  container: domNodeToAddScriptTagTo, // optional, defaults to document.head
+  // optional, defaults to document.head. Must be connected to a document, or
+  // the promise rejects immediately with failureKind "detached".
+  container: domNodeToAddScriptTagTo,
   id: "id-to-give-script-tag", // optional
   crossorigin: "anonymous", // optional
   dataAttributes: {
@@ -33,9 +35,10 @@ loadScript({
     script; // a reference to the dom node
   })
   .catch(function (err) {
-    // occurs when the script fails to load, is aborted or times out.
-    // err is an AssetLoadError with `src`, `failureKind` ("error", "abort"
-    // or "timeout"), `timing` (ms until failure) and `onLine`
+    // occurs when the script fails to load, is aborted or times out, or when
+    // the container is detached from the document.
+    // err is an AssetLoadError with `src`, `failureKind` ("error", "abort",
+    // "timeout" or "detached"), `timing` (ms until failure) and `onLine`
     // (navigator.onLine at failure). Calling loadScript again with the
     // same options starts a new load.
   });

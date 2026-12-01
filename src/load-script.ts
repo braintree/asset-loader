@@ -38,9 +38,14 @@ function buildLoadError(
   return error;
 }
 
-// Node.isConnected isn't available in every supported browser.
-function isAttached(container: HTMLElement): boolean {
-  return document.documentElement.contains(container);
+function isAttached(node: Node): boolean {
+  if (typeof node.isConnected === "boolean") {
+    return node.isConnected;
+  }
+
+  // Browsers without Node.isConnected. Use the node's own document, not the
+  // global one, so containers in iframes are handled.
+  return (node.ownerDocument as Document).documentElement.contains(node);
 }
 
 function loadScript(options: LoadScriptOptions): Promise<HTMLScriptElement> {
