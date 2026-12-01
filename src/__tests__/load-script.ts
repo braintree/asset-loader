@@ -51,24 +51,47 @@ describe("loadScript", () => {
     testContext.fakeContainer.remove();
   });
 
-  it("rejects immediately without creating or caching a script when the container is detached", async () => {
-    const container = createRealElement(document, "div");
-    container.appendChild = jest.fn();
-    const options = { ...testContext.options, container };
-
-    testContext.createElementSpy.mockClear();
-
-    await expect(loadScript(options)).rejects.toMatchObject({
-      failureKind: "detached",
-      src: "script-src",
-      message: expect.stringContaining("container is detached"),
+  describe("when the container is detached", () => {
+    beforeEach(() => {
+      testContext.detachedContainer = createRealElement(document, "div");
+      testContext.detachedContainer.appendChild = jest.fn();
+      testContext.detachedOptions = {
+        ...testContext.options,
+        container: testContext.detachedContainer,
+      };
+      testContext.createElementSpy.mockClear();
     });
-    expect(testContext.createElementSpy).not.toHaveBeenCalled();
-    expect(container.appendChild).not.toHaveBeenCalled();
 
-    document.body.appendChild(container);
-    await expect(loadScript(options)).resolves.toBe(testContext.fakeScriptTag);
-    container.remove();
+    afterEach(() => {
+      testContext.detachedContainer.remove();
+    });
+
+    it("rejects immediately with an error identifying the detached container", async () => {
+      await expect(
+        loadScript(testContext.detachedOptions),
+      ).rejects.toMatchObject({
+        failureKind: "detached",
+        src: "script-src",
+        message: expect.stringContaining("container is detached"),
+      });
+    });
+
+    it("does not create or append a script", async () => {
+      await loadScript(testContext.detachedOptions).catch(noop);
+
+      expect(testContext.createElementSpy).not.toHaveBeenCalled();
+      expect(testContext.detachedContainer.appendChild).not.toHaveBeenCalled();
+    });
+
+    it("does not cache the rejection", async () => {
+      await loadScript(testContext.detachedOptions).catch(noop);
+
+      document.body.appendChild(testContext.detachedContainer);
+
+      await expect(loadScript(testContext.detachedOptions)).resolves.toBe(
+        testContext.fakeScriptTag,
+      );
+    });
   });
 
   describe("shadow DOM containers", () => {
